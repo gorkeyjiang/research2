@@ -221,3 +221,12 @@ __marimo__/
 
 # Streamlit
 .streamlit/secrets.toml
+
+# 错题助手运行数据（数据库、上传图片、快照、备份）—— 不提交
+data/
+data-*/
+backups/
+logs/
+frontend/dist/
+frontend/dev-dist/
+node_modules/

@@ -1,0 +1,38 @@
+from .base import Base, get_db, get_engine, init_db, reset_engine, session_scope
+from .models import (
+    Attempt,
+    Explanation,
+    KnowledgePoint,
+    LLMRun,
+    Mistake,
+    MistakeKP,
+    QuizAttempt,
+    QuizItem,
+    QuizPaper,
+    QuizSection,
+    Student,
+    TutorMessage,
+    WeaknessSnapshot,
+)
+
+__all__ = [
+    "Base",
+    "get_db",
+    "get_engine",
+    "init_db",
+    "reset_engine",
+    "session_scope",
+    "Attempt",
+    "Explanation",
+    "KnowledgePoint",
+    "LLMRun",
+    "Mistake",
+    "MistakeKP",
+    "QuizAttempt",
+    "QuizItem",
+    "QuizPaper",
+    "QuizSection",
+    "Student",
+    "TutorMessage",
+    "WeaknessSnapshot",
+]
