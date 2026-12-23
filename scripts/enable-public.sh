@@ -49,9 +49,22 @@ set_env_line() {
   rm -f "$tmp"
 }
 
+# 告诉用户「怎么重启」：装了 systemd 用户服务就直接 restart，否则给出手动办法
+print_restart_hint() {
+  local unit="${XDG_CONFIG_HOME:-$HOME/.config}/systemd/user/mistake-tutor.service"
+  if [[ -f "$unit" ]]; then
+    echo "重启后端使配置生效：systemctl --user restart mistake-tutor"
+  else
+    echo "重启后端使配置生效（还没装成 systemd 用户服务；想以后用 systemctl --user 管理就先跑一次 ./scripts/install-service.sh）："
+    echo "  · 在终端前台跑的（./scripts/run.sh）：回到那个终端按 Ctrl+C，再重新 ./scripts/run.sh --skip-build"
+    echo "  · nohup 后台跑的：pkill -f research_agent.server; nohup ./scripts/run.sh --skip-build >/tmp/mistake-tutor.log 2>&1 &"
+  fi
+}
+
 if [[ "$DISABLE" == "true" ]]; then
   set_env_line PUBLIC_ACCESS false
-  echo "已关闭公网访问保护（PUBLIC_ACCESS=false），重启服务后生效。"
+  echo "已关闭公网访问保护（PUBLIC_ACCESS=false）。"
+  print_restart_hint
   echo "注意：如果仍在运行 Cloudflare Tunnel / Tailscale Funnel / 端口映射，请一并停掉，否则服务会重新暴露在公网上。"
   exit 0
 fi
@@ -79,6 +92,7 @@ if [[ "$GENERATED" == "true" ]]; then
 else
   echo "  访问密码：$PASSWORD（你自己指定的）"
 fi
-echo "请重启后端服务生效，然后按 README「公网访问」三选一配置隧道 / 反向代理："
+print_restart_hint
+echo "生效后按 README「公网访问」三选一配置隧道 / 反向代理："
 echo "  Cloudflare Tunnel（推荐，免开端口） / Tailscale Funnel / Caddy + 端口映射"
 echo "提示：每台设备登录一次即可，默认 30 天免登录（SESSION_TTL_DAYS）。"

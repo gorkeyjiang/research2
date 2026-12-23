@@ -78,3 +78,75 @@ export function normalizeMath(source: string): string {
     .map((part, index) => (index % 2 === 1 ? part : convertSegment(part)))
     .join("");
 }
+
+// --------------------------------------------------------------------------- //
+// 把一段文字切成「普通文字 / 行内公式 / 块级公式」片段。
+// 列表卡片里没有 Markdown 容器（line-clamp 里不能放 <p>、<div>），
+// 所以用这个纯函数 + katex.renderToString 直接渲染公式，避免把 $400$ 原样显示出来。
+// --------------------------------------------------------------------------- //
+
+export interface MathSegment {
+  kind: "text" | "inline" | "block";
+  value: string;
+}
+
+/** 找闭合定界符；找不到返回 -1。反斜杠转义（如 \$）会被跳过 */
+function findClosing(text: string, from: number, delim: string, allowNewline: boolean): number {
+  for (let i = from; i < text.length; i++) {
+    const ch = text[i];
+    if (ch === "\\") {
+      i += 1; // 跳过被转义的字符
+      continue;
+    }
+    if (!allowNewline && ch === "\n") return -1;
+    if (text.startsWith(delim, i)) return i;
+  }
+  return -1;
+}
+
+export function splitMath(source: string): MathSegment[] {
+  // 先把 \(...\) / \[...\] 归一化成 $...$ / $$...$$，再逐字符扫描（不用 lookbehind，兼容旧 Safari）
+  const text = normalizeMath(source || "");
+  const segments: MathSegment[] = [];
+  let buffer = "";
+  const flush = () => {
+    if (buffer) {
+      segments.push({ kind: "text", value: buffer });
+      buffer = "";
+    }
+  };
+
+  let i = 0;
+  while (i < text.length) {
+    const ch = text[i];
+    if (ch === "\\" && text[i + 1] === "$") {
+      buffer += "$"; // \$ → 字面美元符号
+      i += 2;
+      continue;
+    }
+    if (ch === "$") {
+      const isBlock = text[i + 1] === "$";
+      const delim = isBlock ? "$$" : "$";
+      const start = i + delim.length;
+      // 行内公式不跨行（和 remark-math 行为一致），块级公式可以跨行
+      const end = findClosing(text, start, delim, isBlock);
+      if (end > start) {
+        const body = text.slice(start, end).trim();
+        if (body) {
+          flush();
+          segments.push({ kind: isBlock ? "block" : "inline", value: body });
+          i = end + delim.length;
+          continue;
+        }
+      }
+      // 没有闭合（或空公式）：$ 当普通字符输出，避免吃掉后面整段文字
+      buffer += ch;
+      i += 1;
+      continue;
+    }
+    buffer += ch;
+    i += 1;
+  }
+  flush();
+  return segments;
+}

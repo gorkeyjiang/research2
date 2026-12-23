@@ -1,10 +1,11 @@
-import type { ReactNode } from "react";
+import { Fragment, type ReactNode } from "react";
+import katex from "katex";
 import ReactMarkdown from "react-markdown";
 import rehypeKatex from "rehype-katex";
 import remarkGfm from "remark-gfm";
 import remarkMath from "remark-math";
 import { STATUS_BADGE, STATUSES, SUBJECTS, SUBJECT_BADGE } from "./constants";
-import { normalizeMath } from "./math";
+import { normalizeMath, splitMath } from "./math";
 import { cx } from "./utils";
 
 export { cx } from "./utils";
@@ -17,6 +18,34 @@ export function Markdown({ text, className }: { text: string; className?: string
         {normalizeMath(text || "")}
       </ReactMarkdown>
     </div>
+  );
+}
+
+function renderMath(tex: string, display: boolean): string {
+  try {
+    return katex.renderToString(tex, { throwOnError: false, displayMode: display, strict: "ignore" });
+  } catch {
+    return "";
+  }
+}
+
+/**
+ * 行内公式：把文本里的 $...$ / \(...\) / $$...$$ 用 KaTeX 渲染成行内元素，其余当普通文字。
+ * 只产生 <span>，可以安全放在 line-clamp 截断的预览卡片里（Markdown 会产生 <p> 破坏截断）。
+ */
+export function InlineMath({ text, className }: { text: string; className?: string }) {
+  const segments = splitMath(text || "");
+  return (
+    <span className={className}>
+      {segments.map((seg, index) =>
+        seg.kind === "text" ? (
+          <Fragment key={index}>{seg.value}</Fragment>
+        ) : (
+          // KaTeX 输出的是受控 HTML，无用户注入风险；预览里块级公式也按行内排版
+          <span key={index} dangerouslySetInnerHTML={{ __html: renderMath(seg.value, false) }} />
+        ),
+      )}
+    </span>
   );
 }
 

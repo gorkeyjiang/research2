@@ -2,7 +2,7 @@ import { useState } from "react";
 import { useQuery } from "@tanstack/react-query";
 import { Link, useSearchParams } from "react-router-dom";
 import { apiGet } from "../api";
-import { Card, cx, Empty, ErrorBox, Loading, PageTitle, StatusBadge, SubjectBadge, SubjectTabs, Tag } from "../components";
+import { Card, cx, Empty, ErrorBox, InlineMath, Loading, PageTitle, StatusBadge, SubjectBadge, SubjectTabs, Tag } from "../components";
 import { formatDate, REASONS, STATUSES } from "../constants";
 import type { Mistake } from "../types";
 import { Button, inputClass } from "../ui";
@@ -125,7 +125,7 @@ export default function MistakeList() {
                     <span className="ml-auto text-xs text-slate-400">{formatDate(m.occurred_on)}</span>
                   </div>
                   <div className="line-clamp-2 whitespace-pre-wrap text-sm leading-relaxed text-slate-800">
-                    {m.question_text || "（图片题目，点击查看）"}
+                    {m.question_text ? <InlineMath text={m.question_text} /> : "（图片题目，点击查看）"}
                   </div>
                   {m.images.length > 0 && (
                     <div className="mt-1.5 text-xs text-slate-400">📷 {m.images.length} 张图片</div>

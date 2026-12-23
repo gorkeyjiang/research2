@@ -1,7 +1,7 @@
 import { useQuery } from "@tanstack/react-query";
 import { Link } from "react-router-dom";
 import { apiGet } from "../api";
-import { Card, cx, DemoBanner, ErrorBox, StatusBadge, SubjectBadge } from "../components";
+import { Card, cx, DemoBanner, ErrorBox, InlineMath, StatusBadge, SubjectBadge } from "../components";
 import { formatDate, PAPER_STATUS, SUBJECT_BAR, SUBJECT_KEYS } from "../constants";
 import type { DashboardData } from "../types";
 import { Button, Empty, Loading } from "../ui";
@@ -128,7 +128,9 @@ export default function Dashboard() {
                   <Link to={`/mistakes/${m.id}`} className="flex items-start gap-2.5 py-2.5 hover:bg-slate-50">
                     <SubjectBadge subject={m.subject} />
                     <div className="min-w-0 flex-1">
-                      <div className="line-clamp-2 text-sm text-slate-800">{m.question_text || "（图片题目）"}</div>
+                      <div className="line-clamp-2 text-sm text-slate-800">
+                        {m.question_text ? <InlineMath text={m.question_text} /> : "（图片题目）"}
+                      </div>
                       <div className="mt-1 flex items-center gap-2 text-xs text-slate-400">
                         <span>{formatDate(m.occurred_on)}</span>
                         <StatusBadge status={m.status} />

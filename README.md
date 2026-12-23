@@ -361,10 +361,11 @@ python scripts\smoke_test.py http://127.0.0.1:8000 <ACCESS_PASSWORD>
 ```
 
 ```bash
-# Ubuntu 等价命令
-python3 -m pytest -q
+# Ubuntu 等价命令（首次先执行一次 ./scripts/run.sh，让它建好 .venv 并装依赖）
+.venv/bin/python -m pip install -e ".[dev]"              # 装 pytest（只需一次）
+.venv/bin/python -m pytest -q
 ./scripts/run.sh &                                       # 启动后端
-python3 scripts/smoke_test.py http://127.0.0.1:8000      # 端到端冒烟测试
+.venv/bin/python scripts/smoke_test.py http://127.0.0.1:8000   # 端到端冒烟测试
 ```
 
 ## 里程碑进度
@@ -380,4 +381,4 @@ python3 scripts/smoke_test.py http://127.0.0.1:8000      # 端到端冒烟测试
 - 生成题（变式/新题）由模型产生，打印前建议快速过一遍答案；v0.2 起会对数学题做符号验算
 - API Key 只放在 `.env`，不要提交；`data/` 含孩子学习数据，同理
 - 公网访问务必先开登录保护（`PUBLIC_ACCESS=true` + `ACCESS_PASSWORD`），并且不要把 8000 端口直接映射到公网；`.env` 里的 `ACCESS_PASSWORD` 也属于敏感信息，和 API Key 一样别外传
-- 界面与 A4 打印页都使用本地 KaTeX（`frontend/public/katex/`，不需要联网）：讲解 / 追问 / 解析里的 `\(...\)`、`\[...\]` 会在展示时由 `frontend/src/math.ts` 自动改写为 remark-math 认识的 `$...$`、`$$...$$`；A4 打印页由后端 `services/quizzes.py` 的 `PRINT_MATH_SCRIPT` 用同一套本地 KaTeX 渲染。升级 `katex` 依赖后请把 `frontend/node_modules/katex/dist` 下的 `katex.min.css`、`katex.min.js`、`contrib/auto-render.min.js`、`fonts/*.woff2` 重新拷到 `frontend/public/katex/`
+- 界面与 A4 打印页都使用本地 KaTeX（`frontend/public/katex/`，不需要联网）：讲解 / 追问 / 解析里的 `\(...\)`、`\[...\]` 会在展示时由 `frontend/src/math.ts` 自动改写为 remark-math 认识的 `$...$`、`$$...$$`；错题列表和首页「最近录入」的题目摘要用 `components.tsx` 的 `InlineMath`（`math.ts` 的 `splitMath` + `katex.renderToString`）渲染行内公式，同样不会显示裸 `$`；A4 打印页由后端 `services/quizzes.py` 的 `PRINT_MATH_SCRIPT` 用同一套本地 KaTeX 渲染。升级 `katex` 依赖后请把 `frontend/node_modules/katex/dist` 下的 `katex.min.css`、`katex.min.js`、`contrib/auto-render.min.js`、`fonts/*.woff2` 重新拷到 `frontend/public/katex/`

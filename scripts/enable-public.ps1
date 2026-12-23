@@ -54,10 +54,24 @@ function Set-EnvLine([string]$key, [string]$value) {
     $lines.Add("$key=$value")
 }
 
+# 告诉用户「怎么重启」：注册过计划任务就直接重启任务，否则给出手动办法
+function Show-RestartHint {
+    $hasTask = $false
+    try { $hasTask = [bool](Get-ScheduledTask -TaskName "MistakeTutor" -ErrorAction SilentlyContinue) } catch { $hasTask = $false }
+    if ($hasTask) {
+        Write-Host "重启后端使配置生效：Stop-ScheduledTask -TaskName MistakeTutor; Start-ScheduledTask -TaskName MistakeTutor" -ForegroundColor Yellow
+    } else {
+        Write-Host "重启后端使配置生效（还没注册计划任务；想登录后自动启动就先运行 scripts\install-service.ps1）：" -ForegroundColor Yellow
+        Write-Host "  · 在终端前台跑的（scripts\run.ps1）：回到那个窗口按 Ctrl+C，再重新运行 scripts\run.ps1 -SkipBuild"
+        Write-Host "  · 后台跑的：任务管理器结束对应的 python 进程后重新运行（用 NSSM 装的则 nssm restart MistakeTutor）"
+    }
+}
+
 if ($Disable) {
     Set-EnvLine "PUBLIC_ACCESS" "false"
     [System.IO.File]::WriteAllText($envPath, (($lines -join $newline) + $newline), (New-Object System.Text.UTF8Encoding($false)))
-    Write-Host "已关闭公网访问保护（PUBLIC_ACCESS=false），重启服务后生效。" -ForegroundColor Green
+    Write-Host "已关闭公网访问保护（PUBLIC_ACCESS=false）。" -ForegroundColor Green
+    Show-RestartHint
     Write-Host "注意：如果仍在运行 Cloudflare Tunnel / Tailscale Funnel / 端口映射，请一并停掉，否则服务会重新暴露在公网上。"
     exit 0
 }
@@ -85,6 +99,7 @@ if ($generated) {
 } else {
     Write-Host "  访问密码：$effective（你自己指定的）" -ForegroundColor Cyan
 }
-Write-Host "请重启后端服务生效，然后按 README「公网访问」三选一配置隧道 / 反向代理："
+Show-RestartHint
+Write-Host "生效后按 README「公网访问」三选一配置隧道 / 反向代理："
 Write-Host "  Cloudflare Tunnel（推荐，免开端口） / Tailscale Funnel / Caddy + 端口映射"
 Write-Host "提示：每台设备登录一次即可，默认 30 天免登录（SESSION_TTL_DAYS）。"
