@@ -4,6 +4,7 @@ import rehypeKatex from "rehype-katex";
 import remarkGfm from "remark-gfm";
 import remarkMath from "remark-math";
 import { STATUS_BADGE, STATUSES, SUBJECTS, SUBJECT_BADGE } from "./constants";
+import { normalizeMath } from "./math";
 import { cx } from "./utils";
 
 export { cx } from "./utils";
@@ -13,7 +14,7 @@ export function Markdown({ text, className }: { text: string; className?: string
   return (
     <div className={cx("md-body", className)}>
       <ReactMarkdown remarkPlugins={[remarkMath, remarkGfm]} rehypePlugins={[rehypeKatex as never]}>
-        {text || ""}
+        {normalizeMath(text || "")}
       </ReactMarkdown>
     </div>
   );

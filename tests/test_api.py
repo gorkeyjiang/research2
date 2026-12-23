@@ -169,6 +169,8 @@ def test_quiz_generate_submit_flow(client):
 
     print_html = client.get(f"/api/quizzes/{paper['id']}/print", params={"part": "paper"}).text
     assert "打印" in print_html and "姓名" in print_html
+    # 打印页用本地 KaTeX 渲染公式
+    assert "/katex/katex.min.js" in print_html and "renderMathInElement" in print_html
     answer_html = client.get(f"/api/quizzes/{paper['id']}/print", params={"part": "answer"}).text
     assert "答案：" in answer_html
 

@@ -371,7 +371,29 @@ h2 { font-size: 15.5px; margin: 16px 0 6px; padding-bottom: 3px; border-bottom: 
 .kp { margin: 2px 0 0 18px; color: #666; font-size: 12px; }
 .toolbar { text-align: right; margin-bottom: 4px; }
 .toolbar button { padding: 6px 14px; font-size: 13px; cursor: pointer; border-radius: 6px; border: 1px solid #888; background: #fff; }
+.katex { font-size: 1.05em; }
+.katex-display { margin: 6px 0; }
 @media print { .toolbar { display: none; } body { padding: 0; max-width: none; } }
+"""
+
+# 打印页用本地 KaTeX（frontend/public/katex，随前端一起部署）渲染 $...$、\(...\)、$$...$$、\[...\] 公式
+PRINT_KATEX_CSS_LINK = "<link rel='stylesheet' href='/katex/katex.min.css'>"
+PRINT_MATH_SCRIPT = r"""
+<script src='/katex/katex.min.js'></script>
+<script src='/katex/contrib/auto-render.min.js'></script>
+<script>
+if (window.renderMathInElement) {
+  renderMathInElement(document.body, {
+    delimiters: [
+      { left: '$$', right: '$$', display: true },
+      { left: '\\[', right: '\\]', display: true },
+      { left: '\\(', right: '\\)', display: false },
+      { left: '$', right: '$', display: false }
+    ],
+    throwOnError: false
+  });
+}
+</script>
 """
 
 
@@ -382,7 +404,7 @@ def build_print_html(session: Session, paper: QuizPaper, part: str = "paper") ->
         "<!doctype html><html lang='zh-CN'><head><meta charset='utf-8'>",
         "<meta name='viewport' content='width=device-width, initial-scale=1'>",
         f"<title>{escape(paper.title)}{'（答案版）' if show_answer else ''}</title>",
-        f"<style>{PRINT_CSS}</style></head><body>",
+        f"<style>{PRINT_CSS}</style>{PRINT_KATEX_CSS_LINK}</head><body>",
         "<div class='toolbar'><button onclick='window.print()'>打印 / 保存为 PDF</button></div>",
         f"<h1>{escape(paper.title)}{'（答案与解析）' if show_answer else ''}</h1>",
         f"<div class='meta'>时间范围：{escape(paper.week_start)} ~ {escape(paper.week_end)} ｜ 建议用时：{paper.duration_min} 分钟 ｜ 满分：{paper.total_score} 分</div>",
@@ -413,5 +435,6 @@ def build_print_html(session: Session, paper: QuizPaper, part: str = "paper") ->
             else:
                 chunks.append("<div class='space'></div>")
             chunks.append("</div>")
+    chunks.append(PRINT_MATH_SCRIPT)
     chunks.append("</body></html>")
     return "".join(chunks)
