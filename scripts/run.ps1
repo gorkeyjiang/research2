@@ -2,11 +2,12 @@
     [int]$Port = 8000,
     [string]$HostAddress = "0.0.0.0",
     [switch]$SkipBuild,
+    [switch]$BuildOnly,
     [switch]$Reload
 )
 
 # 一键启动（Windows）。这里只负责找到 Python，真正的启动逻辑在跨平台的 scripts\run.py 里。
-# 用法：powershell -ExecutionPolicy Bypass -File scripts\run.ps1 [-Port 8000] [-SkipBuild] [-Reload]
+# 用法：powershell -ExecutionPolicy Bypass -File scripts\run.ps1 [-Port 8000] [-SkipBuild] [-BuildOnly] [-Reload]
 
 $ErrorActionPreference = "Stop"
 $root = Split-Path -Parent $PSScriptRoot
@@ -37,6 +38,7 @@ if (-not $pythonExe) {
 
 $argsList = @($launcher, "--host", $HostAddress, "--port", "$Port")
 if ($SkipBuild) { $argsList += "--skip-build" }
+if ($BuildOnly) { $argsList += "--build-only" }
 if ($Reload) { $argsList += "--reload" }
 
 & $pythonExe @pythonPrefix @argsList

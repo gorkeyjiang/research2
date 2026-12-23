@@ -2,7 +2,7 @@ import { useMemo, useRef, useState } from "react";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { Link, useNavigate, useParams } from "react-router-dom";
 import { apiGet, apiPost, errorMessage } from "../api";
-import { Card, cx, ErrorBox, Loading, Markdown, PageTitle } from "../components";
+import { Card, cx, ErrorBox, InlineMath, Loading, Markdown, PageTitle } from "../components";
 import { ORIGIN_BADGE, ORIGINS } from "../constants";
 import type { QuizPaper, SubmitResult } from "../types";
 import { Button, inputClass } from "../ui";
@@ -105,7 +105,9 @@ export default function QuizTake() {
                   <Markdown text={item.stem} className="whitespace-pre-wrap" />
                   <div className="mt-2 space-y-1 text-sm">
                     <div className="text-slate-600">我的作答：{answers[String(item.id)] || "（未作答）"}</div>
-                    <div className="text-emerald-700">正确答案：{r?.correct_answer || item.answer}</div>
+                    <div className="text-emerald-700">
+                      正确答案：<InlineMath text={r?.correct_answer || item.answer || "（无）"} />
+                    </div>
                     {r?.ai_feedback && <div className="text-xs text-slate-500">评语：{r.ai_feedback}</div>}
                   </div>
                   {(r?.explanation_md || item.explanation_md) && (
@@ -177,7 +179,9 @@ export default function QuizTake() {
                           >
                             {selected ? "✓" : ""}
                           </span>
-                          <span>{opt}</span>
+                          <span>
+                            <InlineMath text={opt} />
+                          </span>
                         </button>
                       );
                     })}

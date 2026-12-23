@@ -1,4 +1,4 @@
-import { Card, Markdown, StatusBadge, SubjectBadge, Tag, cx } from "./components";
+import { Card, InlineMath, Markdown, StatusBadge, SubjectBadge, Tag, cx } from "./components";
 import { FORMATS, REASONS, formatDateTime } from "./constants";
 import type { Mistake } from "./types";
 import { Button, ImageList, Stars } from "./ui";
@@ -37,7 +37,9 @@ export function DetailView({
         {mistake.options.length > 0 && (
           <ul className="space-y-1 rounded-xl bg-slate-50 px-3 py-2 text-sm text-slate-700">
             {mistake.options.map((opt, index) => (
-              <li key={index}>{opt}</li>
+              <li key={index}>
+                <InlineMath text={opt} />
+              </li>
             ))}
           </ul>
         )}
@@ -48,13 +50,13 @@ export function DetailView({
           <div className="rounded-xl border border-red-200 bg-red-50 px-3 py-2">
             <div className="text-xs font-medium text-red-600">我的答案</div>
             <div className="mt-0.5 whitespace-pre-wrap text-sm text-red-900">
-              {mistake.student_answer || "（未填写）"}
+              {mistake.student_answer ? <InlineMath text={mistake.student_answer} /> : "（未填写）"}
             </div>
           </div>
           <div className="rounded-xl border border-emerald-200 bg-emerald-50 px-3 py-2">
             <div className="text-xs font-medium text-emerald-700">正确答案</div>
             <div className="mt-0.5 whitespace-pre-wrap text-sm text-emerald-900">
-              {mistake.correct_answer || "（未填写）"}
+              {mistake.correct_answer ? <InlineMath text={mistake.correct_answer} /> : "（未填写）"}
             </div>
           </div>
         </div>
@@ -70,7 +72,9 @@ export function DetailView({
         </div>
 
         {mistake.ai_summary && (
-          <div className="rounded-xl bg-blue-50 px-3 py-2 text-sm text-blue-900">💡 {mistake.ai_summary}</div>
+          <div className="rounded-xl bg-blue-50 px-3 py-2 text-sm text-blue-900">
+            💡 <InlineMath text={mistake.ai_summary} />
+          </div>
         )}
         <div className="text-xs text-slate-400">录入时间：{formatDateTime(mistake.created_at)}</div>
       </Card>

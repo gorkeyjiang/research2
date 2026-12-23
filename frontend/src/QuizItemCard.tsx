@@ -1,7 +1,7 @@
 import { useState } from "react";
 import { useQueryClient } from "@tanstack/react-query";
 import { apiPost, errorMessage } from "./api";
-import { cx, Markdown, Tag } from "./components";
+import { cx, InlineMath, Markdown, Tag } from "./components";
 import { ORIGIN_BADGE, ORIGINS } from "./constants";
 import type { QuizItem } from "./types";
 import { Button } from "./ui";
@@ -48,7 +48,9 @@ export function QuizItemCard({ item, paperId }: { item: QuizItem; paperId: numbe
       {item.options.length > 0 && (
         <ul className="mt-2 grid gap-1 rounded-xl bg-slate-50 px-3 py-2 text-sm text-slate-700 sm:grid-cols-2">
           {item.options.map((opt, index) => (
-            <li key={index}>{opt}</li>
+            <li key={index}>
+              <InlineMath text={opt} />
+            </li>
           ))}
         </ul>
       )}
@@ -84,7 +86,9 @@ export function QuizItemCard({ item, paperId }: { item: QuizItem; paperId: numbe
 
       {showAnswer && (
         <div className="mt-2 space-y-1 rounded-xl border border-emerald-200 bg-emerald-50 p-3 text-sm">
-          <div className="font-medium text-emerald-800">答案：{item.answer || "（无）"}</div>
+          <div className="font-medium text-emerald-800">
+            答案：{item.answer ? <InlineMath text={item.answer} /> : "（无）"}
+          </div>
           {item.explanation_md && <Markdown text={item.explanation_md} />}
         </div>
       )}

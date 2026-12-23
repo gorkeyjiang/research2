@@ -6,7 +6,7 @@ scripts/run.sh（Linux / Git Bash）和 scripts/run.ps1（Windows）都只是"�
 保证两端行为完全一致。
 
 用法：
-    python scripts/run.py [--host 0.0.0.0] [--port 8000] [--skip-build] [--reload]
+    python scripts/run.py [--host 0.0.0.0] [--port 8000] [--skip-build] [--build-only] [--reload]
 """
 
 from __future__ import annotations
@@ -29,11 +29,12 @@ PASSWORD_ALPHABET = "abcdefghjkmnpqrstuvwxyzABCDEFGHJKLMNPQRSTUVWXYZ23456789"
 PASSWORD_LENGTH = 10
 
 USAGE = """\
-用法: run [--host 0.0.0.0] [--port 8000] [--skip-build] [--reload]
+用法: run [--host 0.0.0.0] [--port 8000] [--skip-build] [--build-only] [--reload]
 
   --host, -h <地址>     监听地址（默认 0.0.0.0，同一局域网的平板/手机可访问）
   --port, -p <端口>     监听端口（默认 8000，也可用环境变量 PORT）
   --skip-build          跳过前端构建检查
+  --build-only          只检查并构建前端（dist 落后于 src 时 npm run build），构建完就退出，不启动后端
   --reload              开发模式：后端代码改动后自动重启
   --help                显示本帮助
 """
@@ -53,6 +54,7 @@ def parse_args(argv: list[str]) -> dict:
         "host": os.environ.get("HOST", "0.0.0.0"),
         "port": int(os.environ.get("PORT", "8000")),
         "skip_build": False,
+        "build_only": False,
         "reload": False,
     }
     index = 0
@@ -73,6 +75,9 @@ def parse_args(argv: list[str]) -> dict:
             index += 2
         elif arg == "--skip-build":
             opts["skip_build"] = True
+            index += 1
+        elif arg == "--build-only":
+            opts["build_only"] = True
             index += 1
         elif arg == "--reload":
             opts["reload"] = True
@@ -413,6 +418,15 @@ def main() -> int:
     ensure_env_file()
     password = ensure_public_password()
     python = ensure_venv()
+
+    if opts["build_only"]:
+        # systemd / nohup 部署时用：git pull 之后跑一次，保证 frontend/dist 是新代码构建出来的
+        if frontend_needs_build():
+            build_frontend()
+            info("前端构建完成，frontend/dist 已更新。")
+        else:
+            info("前端已是最新（frontend/dist 不比 frontend/src 旧），无需构建。")
+        return 0
 
     if not opts["skip_build"] and frontend_needs_build():
         build_frontend()

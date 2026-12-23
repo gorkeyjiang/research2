@@ -37,7 +37,7 @@ powershell -ExecutionPolicy Bypass -File scripts\run.ps1
 ./scripts/run.sh
 ```
 
-可选参数（两种入口都支持）：`--port 8080`、`--host 127.0.0.1`、`--skip-build`、`--reload`；Windows 写法为 `-Port 8080`、`-HostAddress 127.0.0.1`、`-SkipBuild`、`-Reload`。
+可选参数（两种入口都支持）：`--port 8080`、`--host 127.0.0.1`、`--skip-build`、`--build-only`、`--reload`；Windows 写法为 `-Port 8080`、`-HostAddress 127.0.0.1`、`-SkipBuild`、`-BuildOnly`、`-Reload`。
 
 然后打开 <http://localhost:8000>（手机/平板访问 `http://<本机局域网IP>:8000`，启动脚本会直接把可用地址打印出来）。
 
@@ -295,6 +295,16 @@ systemctl --user status mistake-tutor  # 查看状态；日志：journalctl --us
 ```
 
 - 开机（未登录）自启需要开启 linger：`sudo loginctl enable-linger $USER`（脚本会检查并提示）
+- 更新代码后（`git pull`）**必须重建前端**：systemd 服务的 `ExecStart` 直接跑 `research_agent.server`，不会像 `run.sh` 那样自动构建，不重建就会一直看到旧界面（比如前端修好的渲染问题看起来还在）：
+
+  ```bash
+  git pull
+  ./scripts/run.sh --build-only        # 只在 frontend/dist 落后于 frontend/src 时执行 npm run build，构建完即退出
+  systemctl --user restart mistake-tutor
+  ```
+
+  等价的强制写法：`cd frontend && npm run build`（需要 Node 20.19+ / 22.12+）。
+- 浏览器 / 手机「添加到主屏幕」的 PWA 若仍显示旧界面：刷新一次即可（新 Service Worker 接管后页面会自动重载一次）；不行就彻底关掉 App 再打开。若怀疑缓存，浏览器 DevTools → Application → Service Workers → Unregister。
 - 备份：`./scripts/backup.sh`（把 `data/` 和 `.env` 打包到 `backups/*.tar.gz`）
 - 没有 systemd（容器 / WSL1）时：`nohup ./scripts/run.sh --skip-build >/tmp/mistake-tutor.log 2>&1 &`
 - 公网入口配合 Cloudflare Tunnel / Tailscale / Caddy，见上面「公网访问」

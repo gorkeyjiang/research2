@@ -1,7 +1,7 @@
 #!/usr/bin/env bash
 # 一键启动（Ubuntu / 任意 Linux / Git Bash）。
 # 这里只负责找到 Python 3.11+，真正的启动逻辑在跨平台的 scripts/run.py 里。
-# 用法：./scripts/run.sh [--port 8000] [--host 0.0.0.0] [--skip-build] [--reload]
+# 用法：./scripts/run.sh [--port 8000] [--host 0.0.0.0] [--skip-build] [--build-only] [--reload]
 set -euo pipefail
 
 ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
