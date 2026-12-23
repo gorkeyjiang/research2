@@ -1,7 +1,12 @@
+import { useCallback, useEffect, useState } from "react";
 import type { ReactNode } from "react";
+import { useQueryClient } from "@tanstack/react-query";
 import { Navigate, NavLink, Route, Routes } from "react-router-dom";
-import { cx } from "./components";
+import { UNAUTHORIZED_EVENT } from "./api";
+import { fetchAuthStatus } from "./auth";
+import { cx, ErrorBox, Loading } from "./components";
 import Dashboard from "./pages/Dashboard";
+import Login from "./pages/Login";
 import MistakeDetail from "./pages/MistakeDetail";
 import MistakeList from "./pages/MistakeList";
 import MistakeNew from "./pages/MistakeNew";
@@ -11,6 +16,7 @@ import QuizNew from "./pages/QuizNew";
 import QuizTake from "./pages/QuizTake";
 import Settings from "./pages/Settings";
 import Weakness from "./pages/Weakness";
+import { Button } from "./ui";
 
 const NAV = [
   { to: "/", label: "首页", icon: "🏠", end: true },
@@ -83,22 +89,85 @@ function Layout({ children }: { children: ReactNode }) {
   );
 }
 
+/** 公网模式的登录闸门：未开启访问保护（默认）时直接放行，行为与以前一致。 */
+function AuthGate({ children }: { children: ReactNode }) {
+  const queryClient = useQueryClient();
+  const [state, setState] = useState<"loading" | "error" | "login" | "ready">("loading");
+  const [error, setError] = useState<unknown>(null);
+
+  const refresh = useCallback(async () => {
+    try {
+      const status = await fetchAuthStatus();
+      setError(null);
+      setState(status.auth_required && !status.authenticated ? "login" : "ready");
+    } catch (err) {
+      setError(err);
+      setState("error");
+    }
+  }, []);
+
+  useEffect(() => {
+    void refresh();
+  }, [refresh]);
+
+  useEffect(() => {
+    const onUnauthorized = () => {
+      queryClient.clear();
+      setState("login");
+    };
+    window.addEventListener(UNAUTHORIZED_EVENT, onUnauthorized);
+    return () => window.removeEventListener(UNAUTHORIZED_EVENT, onUnauthorized);
+  }, [queryClient]);
+
+  if (state === "loading") {
+    return (
+      <div className="pt-24">
+        <Loading label="正在检查访问权限…" />
+      </div>
+    );
+  }
+
+  if (state === "error") {
+    return (
+      <div className="mx-auto max-w-sm space-y-3 p-6">
+        <ErrorBox error={error} />
+        <Button onClick={() => void refresh()}>重试</Button>
+      </div>
+    );
+  }
+
+  if (state === "login") {
+    return (
+      <Login
+        onSuccess={() => {
+          queryClient.clear();
+          setState("ready");
+        }}
+      />
+    );
+  }
+
+  return <>{children}</>;
+}
+
 export default function App() {
   return (
-    <Layout>
-      <Routes>
-        <Route path="/" element={<Dashboard />} />
-        <Route path="/mistakes" element={<MistakeList />} />
-        <Route path="/mistakes/new" element={<MistakeNew />} />
-        <Route path="/mistakes/:id" element={<MistakeDetail />} />
-        <Route path="/weakness" element={<Weakness />} />
-        <Route path="/quizzes" element={<QuizList />} />
-        <Route path="/quizzes/new" element={<QuizNew />} />
-        <Route path="/quizzes/:id" element={<QuizDetail />} />
-        <Route path="/quizzes/:id/take" element={<QuizTake />} />
-        <Route path="/settings" element={<Settings />} />
-        <Route path="*" element={<Navigate to="/" replace />} />
-      </Routes>
-    </Layout>
+    <AuthGate>
+      <Layout>
+        <Routes>
+          <Route path="/" element={<Dashboard />} />
+          <Route path="/mistakes" element={<MistakeList />} />
+          <Route path="/mistakes/new" element={<MistakeNew />} />
+          <Route path="/mistakes/:id" element={<MistakeDetail />} />
+          <Route path="/weakness" element={<Weakness />} />
+          <Route path="/quizzes" element={<QuizList />} />
+          <Route path="/quizzes/new" element={<QuizNew />} />
+          <Route path="/quizzes/:id" element={<QuizDetail />} />
+          <Route path="/quizzes/:id/take" element={<QuizTake />} />
+          <Route path="/settings" element={<Settings />} />
+          <Route path="*" element={<Navigate to="/" replace />} />
+        </Routes>
+      </Layout>
+    </AuthGate>
   );
 }

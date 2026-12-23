@@ -32,6 +32,17 @@ class Settings(BaseSettings):
     max_upload_mb: int = 15
     static_dir: str = ""
 
+    # 公网访问保护：默认关闭，本机/局域网用法不变；公网暴露前务必打开并设置 ACCESS_PASSWORD
+    public_access: bool = False
+    access_password: str = ""
+    session_ttl_days: int = 30
+    # 留空时用 ACCESS_PASSWORD 派生签名密钥（改密码即让所有已登录设备失效）
+    session_secret: str = ""
+
+    @property
+    def auth_required(self) -> bool:
+        return bool(self.public_access and self.access_password.strip())
+
     @property
     def data_path(self) -> Path:
         p = Path(self.data_dir)

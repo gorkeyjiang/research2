@@ -9,11 +9,14 @@ from fastapi.staticfiles import StaticFiles
 
 from ..db.base import init_db
 from ..settings import get_settings
-from .routes import meta, mistakes, quizzes, weakness
+from .auth import AuthMiddleware, SecurityHeadersMiddleware, build_auth_guard
+from .routes import auth, meta, mistakes, quizzes, weakness
 
 
 def create_app() -> FastAPI:
     settings = get_settings()
+    # 公网模式：PUBLIC_ACCESS=true 时必须设置 ACCESS_PASSWORD，否则这里直接抛错拒绝启动
+    guard = build_auth_guard(settings)
 
     @asynccontextmanager
     async def lifespan(app: FastAPI):
@@ -22,6 +25,11 @@ def create_app() -> FastAPI:
         yield
 
     app = FastAPI(title=settings.app_name, version="0.1.0", lifespan=lifespan)
+    app.state.auth = guard
+
+    # 注意顺序：后添加的中间件在外层。最终顺序为 安全头 → CORS → 登录校验 → 路由
+    if guard is not None:
+        app.add_middleware(AuthMiddleware, guard=guard)
     app.add_middleware(
         CORSMiddleware,
         allow_origins=["http://localhost:5173", "http://127.0.0.1:5173"],
@@ -29,8 +37,10 @@ def create_app() -> FastAPI:
         allow_methods=["*"],
         allow_headers=["*"],
     )
+    app.add_middleware(SecurityHeadersMiddleware)
 
     app.include_router(meta.router)
+    app.include_router(auth.router)
     app.include_router(mistakes.router)
     app.include_router(weakness.router)
     app.include_router(quizzes.router)

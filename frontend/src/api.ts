@@ -20,9 +20,25 @@ async function parseError(res: Response): Promise<string> {
   }
 }
 
+/** 登录状态失效（公网模式未登录 / 会话过期）时派发的事件，由 App 里的 AuthGate 监听。 */
+export const UNAUTHORIZED_EVENT = "mt-unauthorized";
+
+function notifyUnauthorized(status: number): void {
+  if (status === 401 && typeof window !== "undefined") {
+    window.dispatchEvent(new Event(UNAUTHORIZED_EVENT));
+  }
+}
+
+/** 统一的错误处理：401 时先通知弹出登录页，再抛出带后端 detail 的 ApiError。 */
+async function ensureOk(res: Response): Promise<void> {
+  if (res.ok) return;
+  notifyUnauthorized(res.status);
+  throw new ApiError(await parseError(res), res.status);
+}
+
 export async function apiGet<T>(url: string): Promise<T> {
   const res = await fetch(url);
-  if (!res.ok) throw new ApiError(await parseError(res), res.status);
+  await ensureOk(res);
   return (await res.json()) as T;
 }
 
@@ -32,7 +48,7 @@ export async function apiPost<T>(url: string, body?: unknown): Promise<T> {
     headers: body === undefined ? undefined : { "Content-Type": "application/json" },
     body: body === undefined ? undefined : JSON.stringify(body),
   });
-  if (!res.ok) throw new ApiError(await parseError(res), res.status);
+  await ensureOk(res);
   return (await res.json()) as T;
 }
 
@@ -42,19 +58,19 @@ export async function apiPatch<T>(url: string, body: unknown): Promise<T> {
     headers: { "Content-Type": "application/json" },
     body: JSON.stringify(body),
   });
-  if (!res.ok) throw new ApiError(await parseError(res), res.status);
+  await ensureOk(res);
   return (await res.json()) as T;
 }
 
 export async function apiDelete<T>(url: string): Promise<T> {
   const res = await fetch(url, { method: "DELETE" });
-  if (!res.ok) throw new ApiError(await parseError(res), res.status);
+  await ensureOk(res);
   return (await res.json()) as T;
 }
 
 export async function apiUpload<T>(url: string, form: FormData): Promise<T> {
   const res = await fetch(url, { method: "POST", body: form });
-  if (!res.ok) throw new ApiError(await parseError(res), res.status);
+  await ensureOk(res);
   return (await res.json()) as T;
 }
 
@@ -65,8 +81,9 @@ export async function streamSSE(url: string, body: unknown, onDelta: (text: stri
     headers: { "Content-Type": "application/json" },
     body: JSON.stringify(body),
   });
-  if (!res.ok || !res.body) {
-    throw new ApiError(await parseError(res), res.status);
+  await ensureOk(res);
+  if (!res.body) {
+    throw new ApiError("响应没有内容，请稍后重试", res.status);
   }
   const reader = res.body.getReader();
   const decoder = new TextDecoder();

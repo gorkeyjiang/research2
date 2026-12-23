@@ -1,0 +1,22 @@
+# Cloudflare Tunnel 配置示例（在主机上直接运行 cloudflared 时使用；用 Docker 的话看 deploy/docker-compose.public.yml）
+#
+# 步骤（Ubuntu / Windows 命令相同，把 ~ 换成你的用户目录）：
+#   1. cloudflared tunnel login
+#   2. cloudflared tunnel create mistake-tutor        # 记下输出的 Tunnel ID
+#   3. cp deploy/cloudflared/config.yml.example ~/.cloudflared/config.yml    # 并替换下面的占位符
+#   4. cloudflared tunnel route dns mistake-tutor <YOUR_DOMAIN>
+#   5. cloudflared tunnel run mistake-tutor           # 前台试跑；没问题再用 systemd / 计划任务常驻
+#
+# 提醒：先把后端开启登录保护（scripts/enable-public.sh / enable-public.ps1），再开隧道。
+
+tunnel: <TUNNEL_ID>
+credentials-file: /home/<user>/.cloudflared/<TUNNEL_ID>.json
+
+ingress:
+  - hostname: <YOUR_DOMAIN>
+    service: http://127.0.0.1:8000
+    originRequest:
+      # 出卷 / 讲解可能比较慢，放宽建连超时
+      connectTimeout: 30s
+      # 讲解、追问是 SSE 流式输出，Cloudflare 默认不缓冲，逐字返回
+  - service: http_status:404

@@ -1,5 +1,7 @@
 import time
 
+import pytest
+
 
 def _create_mistake(client, **overrides):
     payload = {
@@ -196,3 +198,116 @@ def test_quiz_background_and_list(client):
     # 参数校验
     assert client.post("/api/quizzes/generate", json={"subjects": {"math": 0}}).status_code == 400
     assert client.post("/api/quizzes/generate", json={"subjects": {"math": 31}}).status_code == 400
+
+
+# --------------------------------------------------------------------------- #
+# 公网访问保护（PUBLIC_ACCESS / ACCESS_PASSWORD）
+# --------------------------------------------------------------------------- #
+def test_local_mode_has_no_login(client):
+    """默认（PUBLIC_ACCESS 未开启）不需要登录，行为与以前一致。"""
+    status = client.get("/api/auth/status").json()
+    assert status["auth_required"] is False
+    assert status["authenticated"] is True
+    resp = client.post("/api/auth/login", json={"password": ""})
+    assert resp.status_code == 200
+    assert "mt_session" not in resp.cookies
+    assert client.get("/api/mistakes").status_code == 200
+
+
+def test_public_mode_requires_password_to_start(tmp_path, monkeypatch):
+    """PUBLIC_ACCESS=true 但没有 ACCESS_PASSWORD 时拒绝启动。"""
+    from research_agent.api.main import create_app
+    from research_agent.settings import reset_settings_cache
+
+    monkeypatch.setenv("DATA_DIR", str(tmp_path / "data-no-pw"))
+    monkeypatch.setenv("PUBLIC_ACCESS", "true")
+    monkeypatch.setenv("ACCESS_PASSWORD", "")
+    reset_settings_cache()
+    try:
+        with pytest.raises(RuntimeError, match="ACCESS_PASSWORD"):
+            create_app()
+    finally:
+        reset_settings_cache()
+
+
+def test_public_mode_login_flow(public_client):
+    c = public_client
+    assert c.get("/api/health").status_code == 200
+    status = c.get("/api/auth/status").json()
+    assert status["auth_required"] is True
+    assert status["authenticated"] is False
+    assert status["session_ttl_days"] == 7
+
+    # 未登录：接口、上传图片、接口文档都是 401
+    assert c.get("/api/mistakes").status_code == 401
+    assert c.get("/api/meta").status_code == 401
+    assert c.post("/api/mistakes", json={"question_text": "x"}).status_code == 401
+    assert c.get("/uploads/nope.jpg").status_code == 401
+    assert c.get("/docs").status_code == 401
+    assert c.get("/openapi.json").status_code == 401
+    # 前端静态壳必须能打开，否则浏览器拿不到登录页
+    assert c.get("/").status_code in (200, 404)
+
+    # 密码错误
+    assert c.post("/api/auth/login", json={"password": "wrong"}).status_code == 401
+
+    # 密码正确 → 下发 HttpOnly + SameSite=Lax 的会话 cookie
+    ok = c.post("/api/auth/login", json={"password": "test-pass-123"})
+    assert ok.status_code == 200, ok.text
+    assert "mt_session" in ok.cookies
+    cookie_header = ok.headers.get("set-cookie", "").lower()
+    assert "httponly" in cookie_header and "samesite=lax" in cookie_header
+
+    assert c.get("/api/auth/status").json()["authenticated"] is True
+    assert c.get("/api/mistakes").status_code == 200
+    assert c.get("/api/meta").status_code == 200
+    _create_mistake(c)
+    # 登录后 SSE 流式讲解依然可用（中间件不缓冲响应）
+    with c.stream("POST", "/api/mistakes/1/explain", json={"mode": "standard"}) as resp:
+        assert resp.status_code == 200
+        assert "演示模式" in "".join(resp.iter_text())
+
+    # 退出登录后恢复 401
+    assert c.post("/api/auth/logout").status_code == 200
+    assert c.get("/api/mistakes").status_code == 401
+
+
+def test_public_mode_rejects_tampered_cookie(public_client):
+    c = public_client
+    c.cookies.set("mt_session", "eyJhIjoxfQ.deadbeef")
+    assert c.get("/api/mistakes").status_code == 401
+
+    ok = c.post("/api/auth/login", json={"password": "test-pass-123"})
+    token = ok.cookies["mt_session"]
+    tampered = token[:-1] + ("A" if token[-1] != "A" else "B")
+    c.cookies.set("mt_session", tampered)
+    assert c.get("/api/mistakes").status_code == 401
+
+
+def test_public_mode_rate_limits_repeated_failures(public_client):
+    c = public_client
+    for _ in range(5):
+        assert c.post("/api/auth/login", json={"password": "nope"}).status_code == 401
+    blocked = c.post("/api/auth/login", json={"password": "test-pass-123"})
+    assert blocked.status_code == 429
+    assert "分钟" in blocked.json()["detail"]
+
+
+def test_auth_guard_token_expiry_and_password_binding():
+    from research_agent.api.auth import AuthGuard
+
+    guard = AuthGuard(password="pw-123456", ttl_days=1)
+    token = guard.issue_token(now=1000.0)
+    assert guard.verify_token(token, now=1000.0 + 3600)
+    assert not guard.verify_token(token, now=1000.0 + 2 * 86400)
+    # 改密码后旧 cookie 失效
+    assert not AuthGuard(password="other-password").verify_token(token, now=1000.0 + 3600)
+    # 改签名密钥后旧 cookie 失效（无需改密码即可强制所有设备重新登录）
+    assert not AuthGuard(password="pw-123456", secret="another-secret").verify_token(token, now=1000.0 + 3600)
+    # payload 被改动
+    payload, _, signature = token.partition(".")
+    assert not guard.verify_token(payload + "x." + signature, now=1000.0 + 3600)
+    # 空 / 非法 token
+    assert not guard.verify_token(None)
+    assert not guard.verify_token("")
+    assert not guard.verify_token("not-a-token")

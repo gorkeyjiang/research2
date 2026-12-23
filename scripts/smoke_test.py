@@ -3,19 +3,27 @@
 用法：
     python -m research_agent.server --host 127.0.0.1 --port 8011
     python scripts/smoke_test.py http://127.0.0.1:8011
+    # 公网模式（PUBLIC_ACCESS=true）需要额外传入访问密码：
+    python scripts/smoke_test.py http://127.0.0.1:8011 <ACCESS_PASSWORD>
 """
 
 from __future__ import annotations
 
 import json
+import os
 import sys
 
 import httpx
 
 
-def main(base: str) -> int:
+def main(base: str, password: str = "") -> int:
     base = base.rstrip("/")
     client = httpx.Client(base_url=base, timeout=60.0)
+
+    if password:
+        login = client.post("/api/auth/login", json={"password": password})
+        login.raise_for_status()
+        print("[ok] login (public access mode)")
 
     health = client.get("/api/health").json()
     assert health["status"] == "ok", health
@@ -141,4 +149,6 @@ def main(base: str) -> int:
 
 
 if __name__ == "__main__":
-    sys.exit(main(sys.argv[1] if len(sys.argv) > 1 else "http://127.0.0.1:8011"))
+    base_url = sys.argv[1] if len(sys.argv) > 1 else "http://127.0.0.1:8011"
+    access_password = sys.argv[2] if len(sys.argv) > 2 else os.environ.get("SMOKE_PASSWORD", "")
+    sys.exit(main(base_url, access_password))

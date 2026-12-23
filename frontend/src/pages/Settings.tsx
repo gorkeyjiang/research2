@@ -1,6 +1,7 @@
 import { useEffect, useState } from "react";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
-import { apiGet, apiPatch, apiPost, errorMessage } from "../api";
+import { apiGet, apiPatch, apiPost, errorMessage, UNAUTHORIZED_EVENT } from "../api";
+import { fetchAuthStatus, logout } from "../auth";
 import { Card, cx, ErrorBox, Loading, PageTitle, SubjectTabs } from "../components";
 import type { KPRow, Meta } from "../types";
 import { Button, Field, inputClass } from "../ui";
@@ -9,6 +10,7 @@ export default function Settings() {
   const queryClient = useQueryClient();
   const metaQuery = useQuery({ queryKey: ["meta"], queryFn: () => apiGet<Meta>("/api/meta") });
   const kpQuery = useQuery({ queryKey: ["kps"], queryFn: () => apiGet<KPRow[]>("/api/knowledge-points") });
+  const authQuery = useQuery({ queryKey: ["auth-status"], queryFn: fetchAuthStatus });
 
   const [name, setName] = useState("");
   const [grade, setGrade] = useState("");
@@ -17,6 +19,7 @@ export default function Settings() {
   const [sourceId, setSourceId] = useState("");
   const [targetId, setTargetId] = useState("");
   const [mergeMsg, setMergeMsg] = useState("");
+  const [authMsg, setAuthMsg] = useState("");
   const [busy, setBusy] = useState(false);
 
   const studentId = metaQuery.data?.student.id;
@@ -66,6 +69,21 @@ export default function Settings() {
       setTargetId("");
     } catch (err) {
       setMergeMsg(errorMessage(err));
+    } finally {
+      setBusy(false);
+    }
+  };
+
+  const signOut = async () => {
+    if (!window.confirm("确定退出登录吗？退出后需要重新输入访问密码。")) return;
+    setBusy(true);
+    setAuthMsg("");
+    try {
+      await logout();
+      queryClient.clear();
+      window.dispatchEvent(new Event(UNAUTHORIZED_EVENT));
+    } catch (err) {
+      setAuthMsg(errorMessage(err));
     } finally {
       setBusy(false);
     }
@@ -198,6 +216,45 @@ export default function Settings() {
             </div>
           ))}
         </div>
+      </Card>
+
+      <Card className="space-y-2 text-sm text-slate-600">
+        <h2 className="font-semibold text-slate-900">访问与安全</h2>
+        {authQuery.data?.auth_required ? (
+          <>
+            <div className="flex flex-wrap items-center gap-2">
+              <span className="rounded-full bg-emerald-100 px-2.5 py-0.5 text-xs font-medium text-emerald-700">
+                已开启访问保护
+              </span>
+              <span className="text-slate-500">
+                需要输入访问密码才能使用，登录有效期 {authQuery.data.session_ttl_days ?? 30} 天
+              </span>
+            </div>
+            <div className="flex items-center gap-2">
+              <Button variant="secondary" onClick={signOut} disabled={busy}>
+                退出登录
+              </Button>
+              {authMsg && <span className="text-slate-500">{authMsg}</span>}
+            </div>
+            <p className="text-xs text-slate-400">
+              忘记密码：修改 .env 里的 <code>ACCESS_PASSWORD</code> 后重启服务即可，所有设备需要重新登录。
+            </p>
+          </>
+        ) : (
+          <>
+            <div className="flex flex-wrap items-center gap-2">
+              <span className="rounded-full bg-amber-100 px-2.5 py-0.5 text-xs font-medium text-amber-800">
+                未开启访问保护
+              </span>
+              <span className="text-slate-500">仅适合本机 / 家庭局域网使用，不要直接暴露到公网</span>
+            </div>
+            <p>
+              要让手机流量也能访问，请先开启访问保护：运行 <code>scripts/enable-public.ps1</code>（Windows）或{" "}
+              <code>scripts/enable-public.sh</code>（Ubuntu），再按 README「公网访问」配置 Cloudflare Tunnel /
+              Tailscale Funnel / Caddy 任一种方式。
+            </p>
+          </>
+        )}
       </Card>
 
       <Card className="space-y-2 text-sm text-slate-600">

@@ -1,0 +1,38 @@
+# 错题学习助手 —— Caddy 反向代理示例（自动 HTTPS）
+#
+# 用法：
+#   1. 把下面的 YOUR_DOMAIN 改成你的域名（DNS 的 A/AAAA 记录指向这台机器）
+#   2. 先把后端开启登录保护：scripts/enable-public.sh --password "你的密码"（Windows 用 enable-public.ps1）
+#   3. 安装 Caddy：sudo apt install -y caddy（其他系统见 https://caddyserver.com/docs/install）
+#   4. 生效配置：
+#        sudo cp deploy/Caddyfile /etc/caddy/Caddyfile
+#        sudo systemctl reload caddy
+#   5. 浏览器打开 https://YOUR_DOMAIN
+#
+# 说明：
+# - Caddy 会自动申请 Let's Encrypt 证书，并把 http:// 跳转到 https://
+# - flush_interval -1 让 SSE（AI 讲解 / 追问的流式输出）逐字到达浏览器，必须保留
+# - 如果 80/443 被运营商封了，改用 Cloudflare Tunnel 或 Tailscale Funnel（见 README）
+
+YOUR_DOMAIN {
+	encode zstd gzip
+
+	reverse_proxy 127.0.0.1:8000 {
+		flush_interval -1
+	}
+
+	header {
+		-Server
+	}
+}
+
+# 只用 IP 访问（没有域名）时，只能自签证书，手机需要手动信任：
+# {
+# 	https_port 8443
+# }
+# 192.168.1.10:8443 {
+# 	tls internal
+# 	reverse_proxy 127.0.0.1:8000 {
+# 		flush_interval -1
+# 	}
+# }
